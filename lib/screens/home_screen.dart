@@ -18,8 +18,7 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen>
-    with SingleTickerProviderStateMixin {
+class _HomeScreenState extends State<HomeScreen> {
   int _selectedIndex = 0;
 
   late final List<Widget> pages;
@@ -27,33 +26,35 @@ class _HomeScreenState extends State<HomeScreen>
   @override
   void initState() {
     super.initState();
+
     pages = [
       const MapScreen(),
       const ReportScreen(),
-      const EducationScreen(),
-      ProfileScreen(name: widget.name, email: widget.email),
+      const FloodEducationScreen(),
+      ProfileScreen(
+        name: widget.name,
+        email: widget.email,
+      ),
     ];
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      // ===== BACKGROUND BIRU BIASA =====
+
       body: Container(
-        height: double.infinity,
         width: double.infinity,
-        color: const Color(0xFF1565C0), // biru biasa (Blue 800)
+        height: double.infinity,
+        color: const Color(0xFF1565C0),
         child: pages[_selectedIndex],
       ),
 
-      // ===== NAVIGASI BAWAH =====
       bottomNavigationBar: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
         child: Container(
           height: 70,
           decoration: BoxDecoration(
-            color: Colors.blue.shade700.withOpacity(0.8),
+            color: Colors.blue.shade700.withOpacity(0.85),
             borderRadius: BorderRadius.circular(22),
             boxShadow: [
               BoxShadow(
@@ -63,11 +64,12 @@ class _HomeScreenState extends State<HomeScreen>
               ),
             ],
           ),
+
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
               navItem(Icons.map, "Peta", 0),
-              navItem(Icons.report, "Laporan", 1),
+              navItem(Icons.report, "Lapor", 1),
               navItem(Icons.school, "Edukasi", 2),
               navItem(Icons.person, "Profil", 3),
             ],
@@ -77,45 +79,39 @@ class _HomeScreenState extends State<HomeScreen>
     );
   }
 
-  // ===== ITEM NAVIGASI (ANIMASI) =====
   Widget navItem(IconData icon, String label, int index) {
     bool isActive = _selectedIndex == index;
 
     return GestureDetector(
       onTap: () => setState(() => _selectedIndex = index),
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 300),
-        curve: Curves.easeOutQuint,
+        duration: const Duration(milliseconds: 250),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
           color: isActive ? Colors.white.withOpacity(0.25) : Colors.transparent,
           borderRadius: BorderRadius.circular(16),
         ),
+
         child: Row(
           children: [
-            AnimatedScale(
-              scale: isActive ? 1.3 : 1.0,
-              duration: const Duration(milliseconds: 300),
-              curve: Curves.easeOutBack,
-              child: Icon(
-                icon,
-                size: 28,
-                color: isActive ? Colors.white : Colors.white70,
-              ),
+            Icon(
+              icon,
+              size: 28,
+              color: isActive ? Colors.white : Colors.white70,
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: 6),
             AnimatedOpacity(
-              duration: const Duration(milliseconds: 250),
               opacity: isActive ? 1 : 0,
+              duration: const Duration(milliseconds: 200),
               child: Text(
                 isActive ? label : "",
                 style: const TextStyle(
                   color: Colors.white,
-                  fontSize: 13,
                   fontWeight: FontWeight.w600,
+                  fontSize: 13,
                 ),
               ),
-            ),
+            )
           ],
         ),
       ),

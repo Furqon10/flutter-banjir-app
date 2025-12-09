@@ -17,46 +17,48 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _obscurePassword = true;
 
   void login() async {
-    if (emailController.text.isEmpty || passwordController.text.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Email dan Password wajib diisi")),
-      );
-      return;
-    }
+  if (emailController.text.isEmpty || passwordController.text.isEmpty) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text("Email dan Password wajib diisi")),
+    );
+    return;
+  }
 
-    final url = Uri.parse("http://localhost:5001/login");
+  final url = Uri.parse("http://localhost:5001/login");
 
-    final response = await http.post(
-      url,
-      headers: {"Content-Type": "application/json"},
-      body: jsonEncode({
-        "email": emailController.text.trim(),
-        "password": passwordController.text.trim(),
-      }),
+  final response = await http.post(
+    url,
+    headers: {"Content-Type": "application/json"},
+    body: jsonEncode({
+      "email": emailController.text.trim(),
+      "password": passwordController.text.trim(),
+    }),
+  );
+
+  if (response.statusCode == 200) {
+    final data = jsonDecode(response.body);
+
+    String name = data["full_name"];
+    String email = data["email"];
+
+    // PERBAIKAN NAVIGASI
+    Navigator.pushReplacementNamed(
+      context,
+      '/home',
+      arguments: {
+        "name": name,
+        "email": email,
+      },
     );
 
-    if (response.statusCode == 200) {
-      final data = jsonDecode(response.body);
-
-      String name = data["full_name"];
-      String email = data["email"];
-
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(
-          builder: (context) => HomeScreen(
-            name: name,
-            email: email,
-          ),
-        ),
-      );
-    } else {
-      final msg = jsonDecode(response.body)["msg"] ?? "Login gagal";
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(msg)),
-      );
-    }
+  } else {
+    final msg = jsonDecode(response.body)["msg"] ?? "Login gagal";
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(msg)),
+    );
   }
+}
+
 
   void goToRegister() {
     Navigator.pushNamed(context, '/register');
