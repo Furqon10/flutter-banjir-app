@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
-import 'package:flutter_dotenv/flutter_dotenv.dart'; 
 
 class FloodEducationScreen extends StatefulWidget {
   const FloodEducationScreen({super.key});
@@ -14,35 +13,20 @@ class _FloodEducationScreenState extends State<FloodEducationScreen> {
   final TextEditingController _controller = TextEditingController();
   final ScrollController _scrollController = ScrollController();
 
-  // 👇 AMBIL KEY DARI .ENV (Pastikan file .env ada & isinya benar)
-  String get apiKey => dotenv.env['GROQ_API_KEY'] ?? "";
-
-  // 🚨 PERBAIKAN: Menggunakan Model Terbaru (Llama 3.1)
-  // Model lama 'llama3-8b-8192' sudah dimatikan Groq.
-  final String modelId = "llama-3.1-8b-instant"; 
-
   bool _isLoading = false;
 
   List<Map<String, dynamic>> messages = [
     {
-      "text": "Halo! Saya Flood AI (Powered by Groq). \nTanya saya apa saja tentang mitigasi banjir!",
+      "text": "Halo Lur! Aku Sigi 🤖\nAsisten Siaga Banjir Tegal.\nMau tanya info banjir, posko, atau lapor kejadian?",
       "isUser": false
     }
   ];
 
+  // =========================
+  // SEND MESSAGE (FLASK API)
+  // =========================
   Future<void> sendMessage(String text) async {
     if (text.trim().isEmpty) return;
-
-    // Cek apakah API Key terbaca
-    if (apiKey.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("Error: Key tidak ditemukan. Cek .env atau main.dart"),
-          backgroundColor: Colors.red,
-        ),
-      );
-      return;
-    }
 
     setState(() {
       messages.add({"text": text, "isUser": true});
@@ -52,49 +36,37 @@ class _FloodEducationScreenState extends State<FloodEducationScreen> {
     _controller.clear();
     scrollToBottom();
 
-    final url = Uri.parse("https://api.groq.com/openai/v1/chat/completions");
+    // ⚠️ PENTING: GANTI URL SESUAI DEVICE!
+    // 1. Kalo pake Emulator Android: Gunakan 'http://10.0.2.2:5000/chat'
+    // 2. Kalo pake HP Asli (Colok USB/Wifi):
+    //    - Laptop & HP harus satu Wifi.
+    //    - Cek IP Laptop (cmd -> ipconfig), misal dapet 192.168.1.15
+    //    - Ganti jadi 'http://192.168.1.15:5000/chat'
+    
+    final url = Uri.parse("http://10.0.2.2:5000/chat"); 
 
     try {
       final response = await http.post(
         url,
         headers: {
           "Content-Type": "application/json",
-          "Authorization": "Bearer $apiKey", // Key dari .env
         },
         body: jsonEncode({
-          "model": modelId, // Pakai ID model baru
-          "messages": [
-            {
-              "role": "system",
-              "content": "Kamu adalah asisten ahli banjir yang membantu masyarakat Indonesia. Jawab dengan singkat, jelas, dan dalam Bahasa Indonesia."
-            },
-            {
-              "role": "user",
-              "content": text
-            }
-          ],
-          "temperature": 0.7,
+          "message": text,
         }),
       );
 
-      // Debugging: Print respon ke terminal biar kelihatan kalau ada error lain
-      print("Status Code: ${response.statusCode}");
-      print("Response Body: ${response.body}");
-
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
-        String botReply = data["choices"][0]["message"]["content"];
+        final String botReply = data["response"];
 
         setState(() {
           messages.add({"text": botReply, "isUser": false});
         });
       } else {
-        final errorData = jsonDecode(response.body);
-        String errorMsg = errorData['error']['message'] ?? "Terjadi kesalahan";
-        
         setState(() {
           messages.add({
-            "text": "Gagal terhubung: $errorMsg (Code: ${response.statusCode})",
+            "text": "Server error (${response.statusCode}). Cek terminal Flask.",
             "isUser": false
           });
         });
@@ -102,7 +74,7 @@ class _FloodEducationScreenState extends State<FloodEducationScreen> {
     } catch (e) {
       setState(() {
         messages.add({
-          "text": "Error koneksi: Pastikan internet aktif. ($e)",
+          "text": "Gagal konek ke Sigi. Pastikan server Flask nyala & IP benar.",
           "isUser": false
         });
       });
@@ -129,10 +101,11 @@ class _FloodEducationScreenState extends State<FloodEducationScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFFF5F7FA),
       appBar: AppBar(
-        title: const Text("Flood AI Chat"),
+        title: const Text("Sigi - Chatbot Banjir", style: TextStyle(fontWeight: FontWeight.bold)),
         centerTitle: true,
         backgroundColor: Colors.blueAccent,
         elevation: 0,
+        foregroundColor: Colors.white,
       ),
       body: Column(
         children: [
@@ -144,19 +117,27 @@ class _FloodEducationScreenState extends State<FloodEducationScreen> {
               itemBuilder: (context, index) {
                 final msg = messages[index];
                 final isUser = msg['isUser'];
+
                 return Align(
-                  alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
+                  alignment:
+                      isUser ? Alignment.centerRight : Alignment.centerLeft,
                   child: Container(
                     margin: const EdgeInsets.symmetric(vertical: 4),
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                    constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.75),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 12),
+                    constraints: BoxConstraints(
+                        maxWidth:
+                            MediaQuery.of(context).size.width * 0.75),
                     decoration: BoxDecoration(
-                      color: isUser ? const Color(0xFF2563EB) : Colors.white,
+                      color:
+                          isUser ? const Color(0xFF2563EB) : Colors.white,
                       borderRadius: BorderRadius.only(
                         topLeft: const Radius.circular(16),
                         topRight: const Radius.circular(16),
-                        bottomLeft: isUser ? const Radius.circular(16) : Radius.zero,
-                        bottomRight: isUser ? Radius.zero : const Radius.circular(16),
+                        bottomLeft:
+                            isUser ? const Radius.circular(16) : Radius.zero,
+                        bottomRight:
+                            isUser ? Radius.zero : const Radius.circular(16),
                       ),
                       boxShadow: [
                         BoxShadow(
@@ -169,8 +150,10 @@ class _FloodEducationScreenState extends State<FloodEducationScreen> {
                     child: Text(
                       msg['text'],
                       style: TextStyle(
-                        color: isUser ? Colors.white : Colors.black87,
+                        color:
+                            isUser ? Colors.white : Colors.black87,
                         fontSize: 15,
+                        height: 1.4, // Biar enak dibaca
                       ),
                     ),
                   ),
@@ -179,9 +162,23 @@ class _FloodEducationScreenState extends State<FloodEducationScreen> {
             ),
           ),
           if (_isLoading)
-            const Padding(
-              padding: EdgeInsets.all(8.0),
-              child: Text("Sedang mengetik...", style: TextStyle(color: Colors.grey)),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+              alignment: Alignment.centerLeft,
+              child: Row(
+                children: [
+                   SizedBox(
+                    width: 15, 
+                    height: 15, 
+                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.blueAccent)
+                  ),
+                  const SizedBox(width: 10),
+                  const Text(
+                    "Sigi sedang mengetik...",
+                    style: TextStyle(color: Colors.grey, fontStyle: FontStyle.italic),
+                  ),
+                ],
+              ),
             ),
           Container(
             padding: const EdgeInsets.all(12),
@@ -193,16 +190,18 @@ class _FloodEducationScreenState extends State<FloodEducationScreen> {
                     controller: _controller,
                     textCapitalization: TextCapitalization.sentences,
                     decoration: InputDecoration(
-                      hintText: "Tanya tentang banjir...",
+                      hintText: "Ketik pesan...",
                       filled: true,
                       fillColor: Colors.grey.shade100,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 20, vertical: 12),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(30),
                         borderSide: BorderSide.none,
                       ),
                     ),
-                    onSubmitted: (_) => sendMessage(_controller.text),
+                    onSubmitted: (_) =>
+                        sendMessage(_controller.text),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -210,8 +209,10 @@ class _FloodEducationScreenState extends State<FloodEducationScreen> {
                   backgroundColor: Colors.blueAccent,
                   radius: 24,
                   child: IconButton(
-                    icon: const Icon(Icons.send, color: Colors.white, size: 20),
-                    onPressed: () => sendMessage(_controller.text),
+                    icon: const Icon(Icons.send_rounded,
+                        color: Colors.white, size: 22),
+                    onPressed: () =>
+                        sendMessage(_controller.text),
                   ),
                 ),
               ],

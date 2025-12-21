@@ -1,7 +1,7 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_aplikasi_banjir/screens/home_screen.dart';
 import 'dart:convert';
+import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import '../config/api.dart'; // ⚠️ WAJIB IMPORT INI
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -15,50 +15,80 @@ class _LoginScreenState extends State<LoginScreen> {
   final TextEditingController passwordController = TextEditingController();
 
   bool _obscurePassword = true;
+  bool _isLoading = false;
 
-  void login() async {
-  if (emailController.text.isEmpty || passwordController.text.isEmpty) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text("Email dan Password wajib diisi")),
-    );
-    return;
+  Future<void> login() async {
+    // 1. Validasi Input
+    if (emailController.text.isEmpty || passwordController.text.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text("Email dan Password wajib diisi"),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+
+    setState(() => _isLoading = true);
+
+    try {
+      // 2. REQUEST KE SERVER (Pakai ApiConfig biar Port 5000 Bener)
+      print("🚀 Login ke: ${ApiConfig.url}/login"); 
+      
+      final response = await http.post(
+        Uri.parse("${ApiConfig.url}/login"),
+        headers: {"Content-Type": "application/json"},
+        body: jsonEncode({
+          "email": emailController.text.trim(),
+          "password": passwordController.text.trim(),
+        }),
+      );
+
+      final data = jsonDecode(response.body);
+
+      if (response.statusCode == 200) {
+        // 3. SUKSES LOGIN
+        // Server kirim: { "message": "...", "user": { "name": "...", "email": "..." } }
+        
+        final userData = data['user']; // Ambil object 'user' dulu
+
+        if (mounted) {
+          Navigator.pushReplacementNamed(
+            context,
+            '/chat', // Ganti ke '/chat' atau '/home' sesuai routes di main.dart
+            arguments: {
+              "name": userData["name"], // Pake 'name' sesuai database
+              "email": userData["email"],
+            },
+          );
+        }
+      } else {
+        // 4. GAGAL (Password Salah)
+        final msg = data["message"] ?? "Login gagal";
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(msg),
+              backgroundColor: Colors.orange,
+            ),
+          );
+        }
+      }
+    } catch (e) {
+      // 5. ERROR KONEKSI
+      print("❌ Error Login: $e");
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text("Tidak bisa terhubung ke server (Cek Flask/IP)"),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
   }
-
-  final url = Uri.parse("http://localhost:5001/login");
-
-  final response = await http.post(
-    url,
-    headers: {"Content-Type": "application/json"},
-    body: jsonEncode({
-      "email": emailController.text.trim(),
-      "password": passwordController.text.trim(),
-    }),
-  );
-
-  if (response.statusCode == 200) {
-    final data = jsonDecode(response.body);
-
-    String name = data["full_name"];
-    String email = data["email"];
-
-    // PERBAIKAN NAVIGASI
-    Navigator.pushReplacementNamed(
-      context,
-      '/home',
-      arguments: {
-        "name": name,
-        "email": email,
-      },
-    );
-
-  } else {
-    final msg = jsonDecode(response.body)["msg"] ?? "Login gagal";
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(msg)),
-    );
-  }
-}
-
 
   void goToRegister() {
     Navigator.pushNamed(context, '/register');
@@ -88,47 +118,33 @@ class _LoginScreenState extends State<LoginScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                // 🔵 Gambar peta login
-                Image.asset(
-                  'assets/3d_character.png',
-                  height: 120,
-                ),
+                // Pastikan gambar ini ada
+                Image.asset('assets/3d_character.png', height: 120),
                 const SizedBox(height: 16),
 
                 const Text(
-                  "Welcome Back 👋",
+                  "Welcome Back",
                   style: TextStyle(
                     fontSize: 26,
                     fontWeight: FontWeight.bold,
                     color: Color(0xFF1E3A8A),
                   ),
                 ),
-                const SizedBox(height: 6),
-
-                const Text(
-                  "Sign in to continue",
-                  style: TextStyle(color: Colors.black45),
-                ),
 
                 const SizedBox(height: 25),
 
-                // EMAIL
                 TextField(
                   controller: emailController,
                   decoration: InputDecoration(
                     prefixIcon: const Icon(Icons.email_outlined),
                     hintText: 'Email',
-                    filled: true,
-                    fillColor: Colors.white,
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(14),
-                      borderSide: BorderSide(color: Colors.grey.shade300),
                     ),
                   ),
                 ),
                 const SizedBox(height: 16),
 
-                // PASSWORD
                 TextField(
                   controller: passwordController,
                   obscureText: _obscurePassword,
@@ -147,42 +163,39 @@ class _LoginScreenState extends State<LoginScreen> {
                         });
                       },
                     ),
-                    filled: true,
-                    fillColor: Colors.white,
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(14),
-                      borderSide: BorderSide(color: Colors.grey.shade300),
                     ),
                   ),
                 ),
 
                 const SizedBox(height: 25),
 
-                // TOMBOL LOGIN
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton(
-                    onPressed: login,
+                    onPressed: _isLoading ? null : login,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF2563EB),
-                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      padding: const EdgeInsets.symmetric(vertical: 15),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(14),
                       ),
                     ),
-                    child: const Text(
-                      "Sign In",
-                      style: TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
+                    child: _isLoading
+                        ? const SizedBox(
+                            height: 20,
+                            width: 20,
+                            child: CircularProgressIndicator(
+                              color: Colors.white,
+                              strokeWidth: 2,
+                            ),
+                          )
+                        : const Text("Sign In", style: TextStyle(fontSize: 16)),
                   ),
                 ),
 
                 const SizedBox(height: 16),
 
-                // LINK REGISTER
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
@@ -199,8 +212,6 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                   ],
                 ),
-
-                const SizedBox(height: 10),
               ],
             ),
           ),
